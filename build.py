@@ -81,7 +81,9 @@ def materiais_html(enc):
     if n == 5:
         pos = (f'<a class="mat" href="#e5-sus"><span class="disco" style="--tom:#8D8377">{icone("flag")}</span>'
                f'<span><span class="mat__k">DEPOIS DO CURSO · ATÉ 12 DE DEZEMBRO</span><b>Atividade opcional</b><i>O plano do experimento e o Grande, Próximo e Agora, com a devolutiva do Gino Terentim</i></span></a>')
-    return f'<h3>Materiais do encontro</h3><div class="mats">{miro}{sl}{grav}{pos}</div>'
+    bib = (f'<a class="mat" href="materiais.html#estante"><span class="disco" style="--tom:#2A211C">{icone("library")}</span>'
+           f'<span><span class="mat__k">MATERIAIS COMPLEMENTARES</span><b>Bibliografia e referências</b><i>As obras citadas nos cinco encontros, por tema, e o Caderno DICE para baixar</i></span></a>')
+    return f'<h3>Materiais do encontro</h3><div class="mats">{miro}{sl}{grav}{pos}{bib}</div>'
 
 
 IC_ENC = {1: "compass", 2: "users", 3: "lightbulb", 4: "flask-conical", 5: "flag"}
@@ -293,7 +295,7 @@ def curva_rogers():
 
 def pagina(titulo, corpo, pg, fontes_css, extra_js=""):
     nav = "" if PROF else ('<nav class="nav"><a href="index.html">Meu mapa</a>' + menu_encontros() +
-                           '<a href="mentoria.html">Mentoria</a></nav><span class="conta" data-conta></span>')
+                           '<a href="materiais.html">Materiais</a><a href="mentoria.html">Mentoria</a></nav><span class="conta" data-conta></span>')
     n_enc = int(pg[1:]) if pg.startswith("e") and pg[1:].isdigit() else 0
     cfg = "" if PROF else f'<script>window.CM4AI={{api:{json.dumps(API)},encontro:{n_enc}}};</script>'
     selo = '<span class="selo-prof">VERSÃO DO PROFESSOR</span>' if PROF else ""
@@ -360,6 +362,82 @@ def fontes(inline):
     return o
 
 
+CADERNO_DICE = "CM4AI-Online_Caderno-DICE_v7.pdf"
+
+
+def _encontros_txt(ns):
+    ns = sorted(ns)
+    if len(ns) == 1:
+        return f"ENCONTRO {ns[0]}"
+    if ns == list(range(ns[0], ns[-1] + 1)) and len(ns) > 2:
+        return f"ENCONTROS {ns[0]} A {ns[-1]}"
+    return "ENCONTROS " + ", ".join(str(n) for n in ns[:-1]) + f" E {ns[-1]}"
+
+
+def materiais_pagina():
+    """Materiais complementares, bibliografia e referências: uma página visível no menu, no mapa e em cada encontro."""
+    import bibliografia as B
+    ext = ' target="_blank" rel="noopener"'
+    o = ('<section class="capa" style="--tom:#C9A24D"><p class="capa__k">MATERIAIS COMPLEMENTARES · CHANGE MANAGEMENT FOR AI</p>'
+         '<h1>Bibliografia e <em>referências</em></h1><p class="capa__l">Os materiais do curso para baixar, as gravações e as obras citadas nos cinco encontros, '
+         'organizadas por tema, para continuar o estudo depois do curso.</p>'
+         '<nav class="indice-mat" aria-label="Seções desta página"><a href="#baixar">Materiais do curso</a><a href="#comecar">Por onde começar</a>'
+         '<a href="#estante">A estante do curso</a><a href="#abnt">Referências ABNT</a></nav></section>')
+    # 01 · Materiais do curso
+    o += ('<section class="bloco bloco--abre" id="baixar"><div class="eyebrow" style="--tom:#E5662C"><span>01 · OS MATERIAIS DO CURSO</span><i></i></div>'
+          '<h2>Para baixar e <em>consultar</em></h2><div class="mats">'
+          f'<a class="mat" href="materiais/{CADERNO_DICE}" download><span class="disco" style="--tom:#5E7D52">{icone("download")}</span>'
+          '<span><span class="mat__k">CADERNO DICE · PDF</span><b>Baixar o Caderno DICE</b><i>O modelo do BCG para estimar, antes de começar, a confiança de cada experimento, com as leituras recomendadas</i></span></a>'
+          f'<a class="mat" href="https://dice.bcg.com/dice-calculator"{ext}><span class="disco" style="--tom:#2F6B6F">{icone("gauge")}</span>'
+          '<span><span class="mat__k">CALCULADORA DICE · SITE DO BCG</span><b>Abrir a calculadora oficial</b><i>Os quatro fatores do caderno, aplicados ao seu experimento</i></span></a>'
+          f'<a class="mat" href="{PLAYLIST}"{ext}><span class="disco" style="--tom:#B04A1C">{icone("circle-play")}</span>'
+          '<span><span class="mat__k">GRAVAÇÕES · YOUTUBE</span><b>Playlist da turma</b><i>Os cinco encontros completos, na ordem do curso</i></span></a></div>'
+          '<h3>Os cinco encontros, em um só lugar</h3><div class="encs">')
+    for enc in ENCONTROS:
+        n = enc["n"]; nome = CAMINHO[n - 1][1]
+        o += (f'<div class="encs__l" style="--tom:{enc["tom"]}"><span class="encs__n">{n}</span><div class="encs__t"><b>{e(nome)}</b><i>{e(enc["data"])}</i></div>'
+              f'<div class="encs__a"><a href="materiais/{SLIDES[n][0]}" download>{icone("presentation", "currentColor", 18, 2)}Slides</a>'
+              f'<a href="{GRAV[n]}"{ext}>{icone("circle-play", "currentColor", 18, 2)}Gravação</a>'
+              f'<a href="{enc["miro"]}"{ext}>{icone("layout-grid", "currentColor", 18, 2)}Quadro</a>'
+              f'<a href="e{n}.html">{icone("book-open", "currentColor", 18, 2)}Workbook</a></div></div>')
+    o += '</div></section>'
+    # 02 · Por onde começar
+    o += ('<section class="bloco" id="comecar" style="--tom:#C9A24D"><div class="eyebrow" style="--tom:#B5781E"><span>02 · POR ONDE COMEÇAR</span><i></i></div>'
+          '<h2>Quatro leituras para <em>começar</em></h2><div class="leituras">')
+    for i, (k, tit, aut, txt) in enumerate(B.COMECO, 1):
+        o += f'<div class="leitura"><span class="leitura__n">{i}</span><span class="leitura__k">{e(k.upper())}</span><b>{e(tit)}</b><i>{e(aut)}</i><p>{e(txt)}</p></div>'
+    o += '</div></section>'
+    # 03 · A estante
+    tot = sum(len(t["obras"]) for t in B.ESTANTE)
+    o += ('<section class="bloco" id="estante" style="--tom:#2A211C"><div class="eyebrow" style="--tom:#2A211C"><span>03 · A ESTANTE DO CURSO</span><i></i></div>'
+          f'<h2>As {tot} obras citadas, <em>por tema</em></h2>'
+          '<p>Cada obra traz o que oferece a quem conduz a adoção de IA e os encontros em que apareceu. Quando o acesso é aberto, o título abre a fonte oficial.</p><div class="temas">')
+    for i, t in enumerate(B.ESTANTE):
+        o += f'<a href="#tema-{i + 1}" style="--tom:{t["tom"]}">{icone(t["ic"], "currentColor", 18, 2)}{e(t["tema"])}<span>{len(t["obras"])}</span></a>'
+    o += '</div>'
+    for i, t in enumerate(B.ESTANTE):
+        o += (f'<div class="tema" id="tema-{i + 1}" style="--tom:{t["tom"]}"><div class="tema__cab"><span class="disco" style="--tom:{t["tom"]}">{icone(t["ic"])}</span>'
+              f'<h3>{e(t["tema"])}</h3><span class="tema__n">{len(t["obras"])} obras</span></div><div class="obras">')
+        for tit, aut, txt, ns, url in t["obras"]:
+            ti = (f'<a href="{url}"{ext}>{e(tit)}{icone("external-link", "currentColor", 15, 2)}</a>' if url else e(tit))
+            o += f'<div class="obra"><b>{ti}</b><i>{e(aut)}</i><p>{e(txt)}</p><span class="obra__enc">{_encontros_txt(ns)}</span></div>'
+        o += '</div></div>'
+    o += '</section>'
+    # 04 · Referências ABNT
+    o += ('<section class="bloco" id="abnt" style="--tom:#8D8377"><div class="eyebrow" style="--tom:#8D8377"><span>04 · REFERÊNCIAS BIBLIOGRÁFICAS</span><i></i></div>'
+          '<h2>Referências conforme a <em>ABNT</em></h2><p>A lista completa, em ordem alfabética, das obras citadas nos slides, nas aulas e no Caderno DICE, conforme a ABNT NBR 6023.</p>')
+    for j, (grupo, refs) in enumerate(B.ABNT):
+        o += f'<details class="refs"{" open" if j == 0 else ""}><summary>{e(grupo)}<span>{len(refs)}</span></summary><ol>'
+        for ref, url in refs:
+            o += f'<li>{ref}' + (f' <a href="{url}"{ext}>Acessar</a>' if url else '') + '</li>'
+        o += '</ol></details>'
+    o += ('<div class="cards3"><div><b>Obras de terceiros</b><p>Aparecem com a referência e, quando o acesso é aberto, com o endereço oficial. '
+          'O workbook disponibiliza para baixar apenas os materiais do próprio curso.</p></div>'
+          '<div><b>Os dados envelhecem depressa</b><p>Confira a data de cada estudo sobre IA e revalide na sua organização o que parecer distante da sua realidade.</p></div>'
+          '<div><b>Dúvidas sobre uma leitura</b><p>Use a <a href="mentoria.html">Mentoria</a>: a resposta do Gino Terentim volta para a sua página e para o seu e-mail.</p></div></div></section>')
+    return o
+
+
 if PROF:
     MARCA = "data:image/png;base64," + base64.b64encode(open(os.path.join(RAIZ, "src", "logo-gt-mark.png"), "rb").read()).decode()
     corpo = ('<section class="capa" style="--tom:#E5662C"><p class="capa__k">VERSÃO DO PROFESSOR · ENCONTROS 1 A 5</p>'
@@ -406,6 +484,7 @@ else:
             '<div><b>O fio entre os encontros</b><p>A adoção de IA que você escolhe no Encontro 1 acompanha o curso inteiro. Cada encontro parte do que você registrou no anterior.</p></div>'
             '<div><b>Reserva dos seus dados</b><p>As respostas ficam na planilha privada da turma, aberta apenas ao Gino Terentim, e na sua página, protegida pelo seu código. Use o papel das pessoas, e não o nome.</p></div></div>'
             f'<a class="cartao cartao--mentor" href="{PLAYLIST}" target="_blank" rel="noopener" style="--tom:#2A211C"><span class="disco" style="--tom:#B04A1C">{icone("circle-play")}</span><span><span class="cartao__k">GRAVAÇÕES · OS CINCO ENCONTROS</span><b>Playlist da turma no YouTube</b><i>Cada encontro também tem a sua gravação na própria página, em Materiais do encontro</i></span></a>'
+            f'<a class="cartao cartao--mentor" href="materiais.html" style="--tom:#2A211C"><span class="disco" style="--tom:#C9A24D">{icone("library")}</span><span><span class="cartao__k">MATERIAIS COMPLEMENTARES</span><b>Bibliografia, referências e Caderno DICE</b><i>As obras citadas nos cinco encontros, organizadas por tema, e os materiais do curso para baixar</i></span></a>'
             f'<a class="cartao cartao--mentor" href="e5.html#e5-sus" style="--tom:#2A211C"><span class="disco" style="--tom:#8D8377">{icone("flag")}</span><span><span class="cartao__k">DEPOIS DO CURSO · ATÉ 12 DE DEZEMBRO</span><b>Atividade opcional, com devolutiva</b><i>O plano do seu experimento e o Grande, Próximo e Agora: o passo a passo está no Encontro 5</i></span></a>'
             f'<a class="cartao cartao--mentor" href="mentoria.html" style="--tom:#2A211C"><span class="disco" style="--tom:#E5662C">{icone("messages-square")}</span><span><span class="cartao__k">ENTRE OS ENCONTROS</span><b>Dúvidas para o Gino Terentim</b><i>Pergunte sobre o método e as atividades; a resposta volta para a sua página e para o seu e-mail</i></span></a></section>')
     open(os.path.join(D, "index.html"), "w", encoding="utf-8").write(pagina("CM4AI · Workbook digital", idx, "index", F))
@@ -441,6 +520,7 @@ else:
           '<div data-p-lista></div></div></section>')
     open(os.path.join(D, "painel.html"), "w", encoding="utf-8").write(pagina("Painel de dúvidas · CM4AI", pn, "painel", F, PAINEL_JS))
     open(os.path.join(D, "mentoria.html"), "w", encoding="utf-8").write(pagina("CM4AI · Mentoria", m, "mentoria", F))
+    open(os.path.join(D, "materiais.html"), "w", encoding="utf-8").write(pagina("CM4AI · Materiais complementares", materiais_pagina(), "materiais", F))
     # Mentor de experimentos: conversa com a IA, a partir do que a pessoa registrou no curso.
     chips = ["Continue de onde paramos", "Quero formular a minha hipótese", "Me ajude a definir a medida", "Vamos planejar o experimento", "Monte a ficha do meu experimento"]
     passos_m = [("lightbulb", "#2F6B6F", "O que você já registrou", "O mentor lê o seu workbook e as suas áreas nos quadros do Miro."),
