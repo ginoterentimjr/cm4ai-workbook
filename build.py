@@ -386,12 +386,15 @@ def materiais_pagina():
     # 01 · Materiais do curso
     o += ('<section class="bloco bloco--abre" id="baixar"><div class="eyebrow" style="--tom:#E5662C"><span>01 · OS MATERIAIS DO CURSO</span><i></i></div>'
           '<h2>Para baixar e <em>consultar</em></h2><div class="mats">'
+          f'<a class="mat mat--livro" id="livro" href="#livro" data-livro><span class="disco" style="--tom:#B04A1C">{icone("book-open")}</span>'
+          '<span><span class="mat__k">LIVRO · PDF · EDIÇÃO EM PORTUGUÊS</span><b>Baixar o livro Lean Change Management</b><i>Jason Little. Para os participantes certificados, depois de entrar com o e-mail e o código</i></span></a>'
           f'<a class="mat" href="materiais/{CADERNO_DICE}" download><span class="disco" style="--tom:#5E7D52">{icone("download")}</span>'
           '<span><span class="mat__k">CADERNO DICE · PDF</span><b>Baixar o Caderno DICE</b><i>O modelo do BCG para estimar, antes de começar, a confiança de cada experimento, com as leituras recomendadas</i></span></a>'
           f'<a class="mat" href="https://dice.bcg.com/dice-calculator"{ext}><span class="disco" style="--tom:#2F6B6F">{icone("gauge")}</span>'
           '<span><span class="mat__k">CALCULADORA DICE · SITE DO BCG</span><b>Abrir a calculadora oficial</b><i>Os quatro fatores do caderno, aplicados ao seu experimento</i></span></a>'
           f'<a class="mat" href="{PLAYLIST}"{ext}><span class="disco" style="--tom:#B04A1C">{icone("circle-play")}</span>'
           '<span><span class="mat__k">GRAVAÇÕES · YOUTUBE</span><b>Playlist da turma</b><i>Os cinco encontros completos, na ordem do curso</i></span></a></div>'
+          '<p class="livro__aviso" data-livro-aviso role="status" hidden></p>'
           '<h3>Os cinco encontros, em um só lugar</h3><div class="encs">')
     for enc in ENCONTROS:
         n = enc["n"]; nome = CAMINHO[n - 1][1]
@@ -520,7 +523,8 @@ else:
           '<div data-p-lista></div></div></section>')
     open(os.path.join(D, "painel.html"), "w", encoding="utf-8").write(pagina("Painel de dúvidas · CM4AI", pn, "painel", F, PAINEL_JS))
     open(os.path.join(D, "mentoria.html"), "w", encoding="utf-8").write(pagina("CM4AI · Mentoria", m, "mentoria", F))
-    open(os.path.join(D, "materiais.html"), "w", encoding="utf-8").write(pagina("CM4AI · Materiais complementares", materiais_pagina(), "materiais", F))
+    open(os.path.join(D, "materiais.html"), "w", encoding="utf-8").write(pagina("CM4AI · Materiais complementares", materiais_pagina(), "materiais", F,
+        open(os.path.join(RAIZ, "src", "livro.js"), encoding="utf-8").read()))
     # Mentor de experimentos: conversa com a IA, a partir do que a pessoa registrou no curso.
     chips = ["Continue de onde paramos", "Quero formular a minha hipótese", "Me ajude a definir a medida", "Vamos planejar o experimento", "Monte a ficha do meu experimento"]
     passos_m = [("lightbulb", "#2F6B6F", "O que você já registrou", "O mentor lê o seu workbook e as suas áreas nos quadros do Miro."),
