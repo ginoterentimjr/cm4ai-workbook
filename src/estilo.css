@@ -337,6 +337,7 @@ input[type=email],input[type=password]{width:100%;font:inherit;font-size:18px;co
 .zap__visto{color:#2F6B6F;font-weight:700;letter-spacing:-2px}
 .zap__copiar{font:inherit;font-size:11.5px;font-weight:600;color:var(--lar);background:none;border:0;padding:0;cursor:pointer}
 .zap__ouvir--on{color:#C8372A}
+.zap__escolha{align-self:center;width:min(360px,92%);background:#FFFFFF;border-radius:14px;padding:14px 16px;text-align:center;box-shadow:0 1px 2px rgba(42,33,28,.14)}.zap__escolha p{margin:0 0 10px;font-weight:700;color:var(--tinta)}.zap__escolha div{display:flex;gap:10px;justify-content:center}.zap__escolha button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:700;font-size:15px;border-radius:999px;padding:10px 14px;cursor:pointer;border:1px solid var(--lar);background:#fff;color:var(--lar)}.zap__escolha button[data-escolha=voz]{background:var(--lar);color:#fff}.zap__escolha small{display:block;margin-top:10px;font-size:12.5px;color:var(--fraco);line-height:1.4}
 .zap__aviso{align-self:center;max-width:90%;text-align:center;font-size:13.5px;background:#FFF6E6;color:var(--corpo);border-radius:10px;padding:7px 12px;box-shadow:0 1px 1px rgba(42,33,28,.08)}
 .zap__aviso .btn{display:inline-block;margin-top:8px}
 .zap__digitando{display:flex;gap:5px;padding:12px 14px}

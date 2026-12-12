@@ -41,12 +41,12 @@ var ERRO={mentor_config:"O mentor ainda está sendo configurado. Tente de novo e
   audio_vazio:"Não foi possível entender o áudio. Grave de novo, mais perto do microfone.",
   audio_tamanho:"O áudio ficou longo demais. Grave mensagens de até dois minutos."};
 // ---------- Voz do navegador: lê a resposta do mentor em voz alta, com a voz do próprio aparelho, sem serviço pago ----------
-var TTS=("speechSynthesis" in window&&window.SpeechSynthesisUtterance)?window.speechSynthesis:null,vozPt=null,falando=null,filaFala=0,vozLiberada=false;
+var VEL=1.18,TTS=("speechSynthesis" in window&&window.SpeechSynthesisUtterance)?window.speechSynthesis:null,vozPt=null,falando=null,filaFala=0,vozLiberada=false;
 function escolherVoz(){
   if(!TTS)return;var vs=[],melhor=null,nota=-1;try{vs=TTS.getVoices()||[]}catch(e){}
   vs.forEach(function(v){var l=String(v.lang||"").replace("_","-").toLowerCase();if(l.indexOf("pt")!==0)return;
     var n=(l==="pt-br"?10:0)+(/natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+
-          (/luciana|felipe|francisca|antonio|thalita|fernanda|daniel/i.test(v.name)?2:0)+(v.localService?1:0);
+          (/luciana|felipe|francisca|antonio|thalita|fernanda|daniel/i.test(v.name)?2:0)+(v.localService?1:0)-(/compact|eloquence|grandma|grandpa|rocko|shelley|sandy|flo|reed/i.test(v.name)?8:0);
     if(n>nota){nota=n;melhor=v}});
   vozPt=melhor;
 }
@@ -63,7 +63,8 @@ function pedacos(t){
     while(f.length>220){var i=f.lastIndexOf(", ",220);if(i<80)i=f.lastIndexOf(" ",220);if(i<1)i=220;out.push(f.slice(0,i+1));f=f.slice(i+1).trim()}
     if(f)out.push(f);
   });
-  return out;
+  var juntos=[];out.forEach(function(f){var u=juntos.length-1;if(u>=0&&juntos[u].length+f.length<180)juntos[u]+=" "+f;else juntos.push(f)});
+  return juntos;
 }
 function pararVoz(){
   filaFala++;if(TTS)try{TTS.cancel()}catch(e){}
@@ -76,7 +77,7 @@ function lerEmVoz(texto,b){
   setTimeout(function(){
     if(id!==filaFala)return;
     ps.forEach(function(p,i){
-      var u=new SpeechSynthesisUtterance(p);u.lang=(vozPt&&vozPt.lang)||"pt-BR";if(vozPt)u.voice=vozPt;
+      var u=new SpeechSynthesisUtterance(p);u.lang=(vozPt&&vozPt.lang)||"pt-BR";if(vozPt)u.voice=vozPt;u.rate=VEL;u.pitch=1.06;
       if(i===ps.length-1)u.onend=u.onerror=function(){if(id===filaFala)pararVoz()};
       try{TTS.speak(u)}catch(e){if(id===filaFala)pararVoz()}
     });
@@ -115,7 +116,7 @@ function digitando(on){
 function travar(on){ocupado=on;botao.disabled=on;if(mic)mic.disabled=on;$("button",chips).forEach(function(b){b.disabled=on})}
 // Botão do cabeçalho: a pessoa escolhe receber as respostas em voz ou só em texto. A escolha fica guardada neste navegador.
 // Em qualquer modo, toda resposta tem o botão Ouvir.
-var CHAVE_MODO="cm4ai:mentor_voz",modoBt=raiz.querySelector("[data-mentor-modo]"),modoVoz=false,dicaModo=false;
+var CHAVE_MODO="cm4ai:mentor_modo",modoBt=raiz.querySelector("[data-mentor-modo]"),modoVoz=false,dicaModo=false;
 try{modoVoz=localStorage.getItem(CHAVE_MODO)==="1"}catch(e){}
 function mostrarModo(){
   if(!modoBt)return;
@@ -127,11 +128,30 @@ function mostrarModo(){
 if(modoBt&&TTS){
   modoBt.hidden=false;mostrarModo();
   modoBt.addEventListener("click",function(){
+    var antes=lista.querySelector(".zap__escolha");if(antes)antes.remove();
     modoVoz=!modoVoz;try{localStorage.setItem(CHAVE_MODO,modoVoz?"1":"0")}catch(e){}
     mostrarModo();
     if(modoVoz){liberarVoz();aviso("As respostas agora vêm em voz e por escrito.")}
     else{pararVoz();aviso("As respostas agora vêm só por escrito. Para ouvir uma delas, toque em Ouvir.")}
   });
+}
+function escolherModo(voz){
+  modoVoz=!!voz;try{localStorage.setItem(CHAVE_MODO,modoVoz?"1":"0")}catch(e){}
+  mostrarModo();var c=lista.querySelector(".zap__escolha");if(c)c.remove();
+  if(modoVoz){liberarVoz();var ms=lista.querySelectorAll(".zap__msg--mentor:not(.zap__digitando)"),ult=ms[ms.length-1];
+    var b=ult&&ult.querySelector("[data-ouvir]");if(b)b.click()}
+}
+// Na primeira vez, a conversa pergunta como a pessoa quer conversar. Depois, vale o botão do alto-falante.
+function perguntarModo(){
+  if(!TTS||!modoBt)return;var salvo=null;try{salvo=localStorage.getItem(CHAVE_MODO)}catch(e){}
+  if(salvo!==null||lista.querySelector(".zap__escolha"))return;
+  var d=document.createElement("div");d.className="zap__escolha";
+  d.innerHTML='<p>Como você prefere conversar com o mentor?</p><div><button type="button" data-escolha="voz">'+MIC.replace('width="20" height="20"','width="18" height="18"')+
+    '<span>Por áudio</span></button><button type="button" data-escolha="texto"><span>Por texto</span></button></div>'+
+    '<small>Por áudio, você fala no microfone e ouve as respostas. Dá para trocar depois no alto-falante, no topo.</small>';
+  d.querySelector('[data-escolha="voz"]').addEventListener("click",function(){escolherModo(true)});
+  d.querySelector('[data-escolha="texto"]').addEventListener("click",function(){escolherModo(false)});
+  lista.appendChild(d);rolar();
 }
 function responderEmVoz(bal,porVoz){
   if(!modoVoz){
@@ -281,8 +301,9 @@ chamar({acao:"mentor_historico",tipo:TIPO||undefined,email:s.email,token:s.token
     if(mk){for(var i=r.mensagens.length-1;i>=0;i--){if(marca(r.mensagens[i])===mk){desde=i;break}}}
     if(desde>=0)aviso(AVISO_LIMPO);
     r.mensagens.forEach(function(m,i){hist.push({papel:m.papel,texto:m.texto});if(i>desde)balao(m.papel,m.texto,hhmm(m.hora));else if(m.papel==="mentor")avisarRede(separar(m.texto).rede)});
+    perguntarModo();
   }else if(r&&r.erro==="sessao"){aviso(ERRO.sessao);form.hidden=true;chips.hidden=true}
-  else falar("",true);
+  else{perguntarModo();falar("",true)}
 }).catch(function(){lista.innerHTML="";aviso(ERRO.rede)});
 if(limpar)limpar.addEventListener("click",function(){
   if(!hist.length||ocupado)return;
