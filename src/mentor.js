@@ -41,7 +41,7 @@ var ERRO={mentor_config:"O mentor ainda está sendo configurado. Tente de novo e
   audio_vazio:"Não foi possível entender o áudio. Grave de novo, mais perto do microfone.",
   audio_tamanho:"O áudio ficou longo demais. Grave mensagens de até dois minutos."};
 // ---------- Voz do navegador: lê a resposta do mentor em voz alta, com a voz do próprio aparelho, sem serviço pago ----------
-// Voz e velocidade: cada pessoa pode trocar no painel do alto-falante; a escolha fica guardada neste navegador.
+// Voz e velocidade (padrão: a melhor voz masculina do aparelho): cada pessoa pode trocar no painel do alto-falante; a escolha fica guardada neste navegador.
 function lerPref(k,pad){try{var v=localStorage.getItem(k);return v===null?pad:v}catch(e){return pad}}
 function gravarPref(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 var VELS=[["Normal",1],["Rápida",1.18],["Mais rápida",1.35]];
@@ -50,7 +50,7 @@ var TTS=("speechSynthesis" in window&&window.SpeechSynthesisUtterance)?window.sp
 function notaVoz(v){
   var l=String(v.lang||"").replace("_","-").toLowerCase();
   return (l==="pt-br"?10:0)+(/natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+
-         (/luciana|felipe|francisca|antonio|thalita|fernanda|daniel/i.test(v.name)?2:0)+(v.localService?1:0)-(/compact|eloquence|grandma|grandpa|rocko|shelley|sandy|flo|reed/i.test(v.name)?8:0);
+         (/antonio|felipe|daniel|donato|fabio|humberto|julio|nicolau|valerio/i.test(v.name)?7:0)+(/luciana|francisca|thalita|fernanda/i.test(v.name)?2:0)+(v.localService?1:0)-(/compact|eloquence|grandma|grandpa|rocko|shelley|sandy|flo|reed/i.test(v.name)?8:0);
 }
 function escolherVoz(){
   if(!TTS)return;var vs=[];try{vs=TTS.getVoices()||[]}catch(e){}
