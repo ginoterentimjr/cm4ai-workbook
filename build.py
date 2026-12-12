@@ -541,11 +541,11 @@ else:
           '<span class="zap__ponto" aria-hidden="true"></span><span class="zap__grava-t" data-grava-tempo>0:00</span><span class="zap__grava-dica" data-grava-dica>Solte para enviar</span>'
           f'<button type="button" class="zap__grava-ok" data-grava-enviar aria-label="Enviar o áudio" hidden>{icone("send-horizontal", "#FFFFFF", 20)}</button></div>'
           '<textarea rows="1" placeholder="Escreva uma mensagem" aria-label="A sua mensagem"></textarea>'
-          f'<button type="button" class="zap__mic" data-mentor-mic aria-label="Segure para gravar uma mensagem de voz" hidden>{icone("mic", "#FFFFFF", 22)}</button>'
+          f'<button type="button" class="zap__mic" data-mentor-mic aria-label="Segure para falar com o mentor" hidden>{icone("mic", "#FFFFFF", 22)}</button>'
           f'<button type="submit" aria-label="Enviar">{icone("send-horizontal", "#FFFFFF", 22)}</button></form></div>'
           '<aside class="mentorx__lado"><div class="mentorx__card"><h3>Como o mentor ajuda</h3><ul class="mentorx__passos">'
           + "".join(f'<li><span class="disco" style="--tom:{t}">{icone(ic, "#FFFFFF", 20)}</span><span><b>{e(ti)}</b>{e(tx)}</span></li>' for ic, t, ti, tx in passos_m) +
-          '</ul></div><div class="mentorx__card"><h3>Reserva</h3><p>As mensagens são processadas pela API da Anthropic e ficam registradas na planilha privada da turma, aberta apenas ao Gino Terentim. As mensagens de voz são transcritas pela OpenAI: na planilha fica só o texto, e o áudio não é guardado. Use o papel das pessoas, e não o nome, e mantenha fora da conversa os dados reservados da sua organização.</p></div>'
+          '</ul></div><div class="mentorx__card"><h3>Reserva</h3><p>As mensagens são processadas pela API da Anthropic e ficam registradas na planilha privada da turma, aberta apenas ao Gino Terentim. Nas mensagens de voz, o próprio navegador transcreve a fala (o Chrome usa o serviço de voz do Google, e o Safari, o da Apple): o mentor recebe só o texto, e o áudio não é guardado. A resposta em voz é lida pelo navegador, com a voz do aparelho. Use o papel das pessoas, e não o nome, e mantenha fora da conversa os dados reservados da sua organização.</p></div>'
           '<div class="mentorx__card"><h3>Dúvidas sobre o método</h3><p>O mentor conversa sobre o seu experimento. Para uma dúvida que precisa da resposta do Gino Terentim, use a <a href="mentoria.html">Mentoria</a>.</p></div></aside></div>')
     MJS = open(os.path.join(RAIZ, "src", "mentor.js"), encoding="utf-8").read()
     open(os.path.join(D, "mentor.html"), "w", encoding="utf-8").write(pagina("CM4AI · Mentor de experimentos", mt, "mentor", F, MJS))
@@ -566,7 +566,7 @@ else:
           '<span class="zap__ponto" aria-hidden="true"></span><span class="zap__grava-t" data-grava-tempo>0:00</span><span class="zap__grava-dica" data-grava-dica>Solte para enviar</span>'
           f'<button type="button" class="zap__grava-ok" data-grava-enviar aria-label="Enviar o áudio" hidden>{icone("send-horizontal", "#FFFFFF", 20)}</button></div>'
           '<textarea rows="1" placeholder="Escreva uma mensagem" aria-label="A sua mensagem"></textarea>'
-          f'<button type="button" class="zap__mic" data-mentor-mic aria-label="Segure para gravar uma mensagem de voz" hidden>{icone("mic", "#FFFFFF", 22)}</button>'
+          f'<button type="button" class="zap__mic" data-mentor-mic aria-label="Segure para falar com o mentor" hidden>{icone("mic", "#FFFFFF", 22)}</button>'
           f'<button type="submit" aria-label="Enviar">{icone("send-horizontal", "#FFFFFF", 22)}</button></form></div>'
           '<div class="rede" data-rede-painel><h3>A sua rede</h3><p class="rede__sub">O tamanho e o número mostram quantos laços a pessoa tem; o anel dourado marca os campeões; o anel tracejado, as pontes; a borda terra, quem resiste.</p>'
           '<div class="rede__vazio" data-rede-vazio>A rede aparece aqui assim que o mentor tiver as pessoas e os laços. Comece por <b>Monte a minha rede</b>.</div>'
@@ -577,7 +577,7 @@ else:
           '<p class="rede__baixar" data-rede-baixar-p style="display:none"><button type="button" class="btn" data-rede-baixar>Baixar a imagem da rede</button></p></div></div>'
           '<div class="mentorx" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="mentorx__card"><h3>Como o mentor ajuda</h3><ul class="mentorx__passos">'
           + "".join(f'<li><span class="disco" style="--tom:{t}">{icone(ic, "#FFFFFF", 20)}</span><span><b>{e(ti)}</b>{e(tx)}</span></li>' for ic, t, ti, tx in passos_r) +
-          '</ul></div><div class="mentorx__card"><h3>Reserva</h3><p>As mensagens são processadas pela API da Anthropic e ficam registradas na planilha privada da turma, aberta apenas ao Gino Terentim. Use o papel das pessoas, e não o nome: a rede mostra papéis e grupos. Mantenha fora da conversa os dados reservados da sua organização.</p></div>'
+          '</ul></div><div class="mentorx__card"><h3>Reserva</h3><p>As mensagens são processadas pela API da Anthropic e ficam registradas na planilha privada da turma, aberta apenas ao Gino Terentim. Nas mensagens de voz, o próprio navegador transcreve a fala (o Chrome usa o serviço de voz do Google, e o Safari, o da Apple): o mentor recebe só o texto, e o áudio não é guardado. Use o papel das pessoas, e não o nome: a rede mostra papéis e grupos. Mantenha fora da conversa os dados reservados da sua organização.</p></div>'
           '<div class="mentorx__card"><h3>A base</h3><p>Rogers, E. M. <i>Diffusion of Innovations</i>, 5. ed., 2003 (categorias de adotantes, líderes de opinião, homofilia). Wasserman, S.; Faust, K. <i>Social Network Analysis</i>, 1994 (centralidade de grau e de intermediação). A rede é a rede percebida por você: uma hipótese a conferir nas próximas semanas.</p></div></div>')
     RJS = open(os.path.join(RAIZ, "src", "rede.js"), encoding="utf-8").read()
     open(os.path.join(D, "rede.html"), "w", encoding="utf-8").write(pagina("CM4AI · Mentor da rede de campeões", rt, "mentor", F, MJS + "\n" + RJS))

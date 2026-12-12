@@ -40,6 +40,51 @@ var ERRO={mentor_config:"O mentor ainda está sendo configurado. Tente de novo e
   audio_api:"Não foi possível transcrever o áudio agora. Tente de novo ou escreva a mensagem.",
   audio_vazio:"Não foi possível entender o áudio. Grave de novo, mais perto do microfone.",
   audio_tamanho:"O áudio ficou longo demais. Grave mensagens de até dois minutos."};
+// ---------- Voz do navegador: lê a resposta do mentor em voz alta, com a voz do próprio aparelho, sem serviço pago ----------
+var TTS=("speechSynthesis" in window&&window.SpeechSynthesisUtterance)?window.speechSynthesis:null,vozPt=null,falando=null,filaFala=0,vozLiberada=false;
+function escolherVoz(){
+  if(!TTS)return;var vs=[],melhor=null,nota=-1;try{vs=TTS.getVoices()||[]}catch(e){}
+  vs.forEach(function(v){var l=String(v.lang||"").replace("_","-").toLowerCase();if(l.indexOf("pt")!==0)return;
+    var n=(l==="pt-br"?10:0)+(/natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+
+          (/luciana|felipe|francisca|antonio|thalita|fernanda|daniel/i.test(v.name)?2:0)+(v.localService?1:0);
+    if(n>nota){nota=n;melhor=v}});
+  vozPt=melhor;
+}
+if(TTS){escolherVoz();try{TTS.addEventListener("voiceschanged",escolherVoz)}catch(e){TTS.onvoiceschanged=escolherVoz}}
+function paraFala(t){
+  return String(t||"").replace(/```[\s\S]*?```/g," ").replace(/\*\*/g,"").replace(/https?:\/\/\S+/g,"")
+    .replace(/^\s*([-•]|\d+[.)])\s+/gm,"").replace(/[*_#`>]/g,"").replace(/\s*\n+\s*/g,"\n").trim();
+}
+// Frases curtas: alguns navegadores cortam a leitura de um texto longo.
+function pedacos(t){
+  var out=[];
+  paraFala(t).replace(/([.!?…:;])\s+/g,"$1\n").split(/\n+/).forEach(function(f){
+    f=f.trim();
+    while(f.length>220){var i=f.lastIndexOf(", ",220);if(i<80)i=f.lastIndexOf(" ",220);if(i<1)i=220;out.push(f.slice(0,i+1));f=f.slice(i+1).trim()}
+    if(f)out.push(f);
+  });
+  return out;
+}
+function pararVoz(){
+  filaFala++;if(TTS)try{TTS.cancel()}catch(e){}
+  if(falando){falando.textContent="Ouvir";falando.classList.remove("zap__ouvir--on")}
+  falando=null;if(status&&!ocupado)status.textContent=STATUS;
+}
+function lerEmVoz(texto,b){
+  if(!TTS)return;pararVoz();var id=filaFala,ps=pedacos(texto);if(!ps.length)return;
+  falando=b||null;if(b){b.textContent="Parar";b.classList.add("zap__ouvir--on")}status.textContent="falando…";
+  setTimeout(function(){
+    if(id!==filaFala)return;
+    ps.forEach(function(p,i){
+      var u=new SpeechSynthesisUtterance(p);u.lang=(vozPt&&vozPt.lang)||"pt-BR";if(vozPt)u.voice=vozPt;
+      if(i===ps.length-1)u.onend=u.onerror=function(){if(id===filaFala)pararVoz()};
+      try{TTS.speak(u)}catch(e){if(id===filaFala)pararVoz()}
+    });
+    try{TTS.resume()}catch(e){}
+  },60);
+}
+// No iPhone, a leitura em voz alta só é liberada a partir de um toque da pessoa: o toque no microfone libera.
+function liberarVoz(){if(!TTS||vozLiberada)return;vozLiberada=true;try{var u=new SpeechSynthesisUtterance(" ");u.volume=0;TTS.speak(u)}catch(e){}}
 function horaAgora(){return new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
 function hhmm(h){var m=/(\d{2}:\d{2})/.exec(h||"");return m?m[1]:horaAgora()}
 function rolar(){lista.scrollTop=lista.scrollHeight}
@@ -52,10 +97,12 @@ function balao(papel,texto,hora,extra){
   if(papel==="mentor"){var sp=separar(texto);if(sp.rede){avisarRede(sp.rede);texto=sp.texto+(sp.texto.indexOf("painel")>=0?"":"\n\n**A rede está desenhada no painel.**")}}
   var d=document.createElement("div"),au=papel!=="mentor"&&AUD.exec(texto||"");d.className="zap__msg zap__msg--"+(papel==="mentor"?"mentor":"pessoa")+(au?" zap__msg--audio":"")+(extra?" "+extra:"");
   d.innerHTML='<div class="zap__txt">'+(papel==="mentor"?formatar(texto):(au?corpoAudio(au[1],au[2]):"<p>"+esc(texto).replace(/\n/g,"<br>")+"</p>"))+'</div>'+
-    '<div class="zap__meta">'+(papel==="mentor"?'<button type="button" class="zap__copiar" data-copiar>Copiar</button>':'')+'<span>'+esc(hora||horaAgora())+'</span>'+
+    '<div class="zap__meta">'+(papel==="mentor"?(TTS?'<button type="button" class="zap__copiar zap__ouvir" data-ouvir aria-label="Ouvir a resposta em voz alta">Ouvir</button>':'')+'<button type="button" class="zap__copiar" data-copiar>Copiar</button>':'')+'<span>'+esc(hora||horaAgora())+'</span>'+
     (papel!=="mentor"?'<span class="zap__visto" aria-label="enviada">✓✓</span>':'')+'</div>';
   if(papel==="mentor"){d.querySelector("[data-copiar]").addEventListener("click",function(ev){
-    var b=ev.currentTarget;try{navigator.clipboard.writeText(texto).then(function(){b.textContent="Copiado";setTimeout(function(){b.textContent="Copiar"},1800)})}catch(e){}})}
+    var b=ev.currentTarget;try{navigator.clipboard.writeText(texto).then(function(){b.textContent="Copiado";setTimeout(function(){b.textContent="Copiar"},1800)})}catch(e){}});
+    var ouvir=d.querySelector("[data-ouvir]");
+    if(ouvir)ouvir.addEventListener("click",function(ev){var b=ev.currentTarget;if(falando===b)pararVoz();else lerEmVoz(texto,b)})}
   lista.appendChild(d);rolar();return d;
 }
 function aviso(t){var d=document.createElement("div");d.className="zap__aviso";d.innerHTML=t;lista.appendChild(d);rolar();return d}
@@ -66,15 +113,19 @@ function digitando(on){
   status.textContent=on?"digitando…":STATUS;
 }
 function travar(on){ocupado=on;botao.disabled=on;if(mic)mic.disabled=on;$("button",chips).forEach(function(b){b.disabled=on})}
-function falar(texto,abrindo){
+// Quem falou por voz recebe a resposta lida em voz alta; as outras respostas têm o botão Ouvir.
+function responderEmVoz(bal){var b=bal&&bal.querySelector("[data-ouvir]");if(b)b.click()}
+function falar(texto,abrindo,porVoz){
   if(ocupado)return;
+  pararVoz();
   if(!abrindo){hist.push({papel:"pessoa",texto:texto});balao("pessoa",texto)}
   travar(true);digitando(true);
   chamar({acao:"mentor",tipo:TIPO||undefined,email:s.email,token:s.token,mensagens:hist.slice(-30)})
     .then(function(r){
       digitando(false);travar(false);
       if(!r||!r.ok){aviso(ERRO[(r&&r.erro)||"servico"]||ERRO.servico);if(!abrindo)hist.pop();return}
-      hist.push({papel:"mentor",texto:r.resposta});balao("mentor",r.resposta,hhmm(r.hora));
+      hist.push({papel:"mentor",texto:r.resposta});var bm=balao("mentor",r.resposta,hhmm(r.hora));
+      if(porVoz)responderEmVoz(bm);
     })
     .catch(function(){digitando(false);travar(false);aviso(ERRO.rede);if(!abrindo)hist.pop()});
 }
@@ -82,8 +133,15 @@ function falar(texto,abrindo){
 var mic=form.querySelector("[data-mentor-mic]"),grava=form.querySelector("[data-mentor-grava]"),
     gTempo=grava&&grava.querySelector("[data-grava-tempo]"),gDica=grava&&grava.querySelector("[data-grava-dica]"),
     gCancelar=grava&&grava.querySelector("[data-grava-cancelar]"),gEnviar=grava&&grava.querySelector("[data-grava-enviar]");
-var podeGravar=!!(mic&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
-var vozAtiva=false,rec=null,fluxo=null,partes=[],inicio=0,relogio=null,cancelar=false,segurando=false,t0=0,MAXSEG=120;
+// O navegador transcreve a fala (Chrome, Edge e Safari), sem chave nem custo. Sem esse recurso, vale a transcrição do serviço, se estiver configurada.
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+var podeGravar=!!(mic&&(SR||(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder)));
+var reconhece=null,ditado="",parcial="",gravandoSR=false,parandoSR=false,erroSR="";
+var ERRO_SR={"not-allowed":"Para falar com o mentor, permita o uso do microfone no navegador. Se preferir, escreva a mensagem.",
+  "service-not-allowed":"O reconhecimento de voz está desligado neste aparelho. No iPhone e no Mac, ative o Ditado nos Ajustes. Se preferir, escreva a mensagem.",
+  "network":"O navegador precisa de internet para transcrever a fala e não conseguiu agora. Tente de novo ou escreva a mensagem.",
+  "audio-capture":"Nenhum microfone foi encontrado. Confira o microfone ou escreva a mensagem."};
+var vozAtiva=!!SR,rec=null,fluxo=null,partes=[],inicio=0,relogio=null,cancelar=false,segurando=false,t0=0,MAXSEG=120;
 function mmss(x){x=Math.max(0,Math.round(x));return Math.floor(x/60)+":"+("0"+(x%60)).slice(-2)}
 function alternar(){if(!podeGravar||!vozAtiva){if(mic)mic.hidden=true;botao.hidden=false;return}var vazio=!campo.value.trim();mic.hidden=!vazio;botao.hidden=vazio}
 function tipoAudio(){var t=["audio/webm;codecs=opus","audio/mp4","audio/webm","audio/ogg;codecs=opus"];
@@ -93,7 +151,36 @@ function modoGravando(on,travado){
   form.classList.toggle("zap__barra--gravando",on);grava.hidden=!on;campo.hidden=on;botao.hidden=true;
   if(on){gTempo.textContent="0:00";travadoUI(travado)}else{mic.hidden=false;alternar()}
 }
+function comecarSR(){
+  if(ocupado||reconhece)return Promise.resolve(false);
+  ditado="";parcial="";erroSR="";cancelar=false;parandoSR=false;gravandoSR=true;
+  var r=new SR();r.lang="pt-BR";r.continuous=true;r.interimResults=true;
+  r.onresult=function(ev){
+    var p="";
+    for(var i=ev.resultIndex;i<ev.results.length;i++){var t=ev.results[i][0].transcript;if(ev.results[i].isFinal)ditado+=(ditado?" ":"")+t.trim();else p+=t}
+    parcial=p.trim();var ver=(ditado+" "+parcial).trim();if(ver&&gDica)gDica.textContent=ver;
+  };
+  r.onerror=function(ev){var e=ev&&ev.error;if(e==="no-speech"||e==="aborted")return;erroSR=ERRO_SR[e]||ERRO.audio_api;parandoSR=true};
+  r.onend=function(){
+    if(reconhece===r&&gravandoSR&&!parandoSR){try{r.start();return}catch(e){}}  // o navegador parou num silêncio: continua ouvindo
+    if(reconhece===r)fimSR();
+  };
+  try{r.start()}catch(e){gravandoSR=false;aviso(ERRO.audio_api);return Promise.resolve(false)}
+  reconhece=r;inicio=Date.now();modoGravando(true,!segurando);
+  relogio=setInterval(function(){var x=(Date.now()-inicio)/1000;gTempo.textContent=mmss(x);if(x>=MAXSEG)parar(false)},250);
+  return Promise.resolve(true);
+}
+function fimSR(){
+  clearInterval(relogio);
+  var dur=(Date.now()-inicio)/1000,txt=(ditado+" "+parcial).replace(/\s+/g," ").trim(),err=erroSR;
+  reconhece=null;gravandoSR=false;erroSR="";modoGravando(false);
+  if(cancelar)return;
+  if(err){aviso(err);return}
+  if(!txt){aviso(ERRO.audio_vazio);return}
+  falar("🎤 Áudio · "+mmss(Math.max(1,dur))+"\n"+txt,false,true);
+}
 function comecar(){
+  if(SR)return comecarSR();
   if(ocupado||rec)return Promise.resolve(false);
   return navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
     fluxo=st;partes=[];cancelar=false;var mt=tipoAudio();
@@ -105,7 +192,15 @@ function comecar(){
     return true;
   }).catch(function(){aviso("Para gravar, permita o uso do microfone no navegador. Se preferir, escreva a mensagem.");return false});
 }
-function parar(cancela){if(!rec||rec.state==="inactive")return;cancelar=!!cancela;try{rec.stop()}catch(e){}}
+function parar(cancela){
+  if(reconhece){
+    var r=reconhece;cancelar=!!cancela;parandoSR=true;
+    try{if(cancela)r.abort();else r.stop()}catch(e){fimSR();return}
+    setTimeout(function(){if(reconhece===r)fimSR()},3000);   // garantia, se o navegador não avisar o fim
+    return;
+  }
+  if(!rec||rec.state==="inactive")return;cancelar=!!cancela;try{rec.stop()}catch(e){}
+}
 function terminar(){
   clearInterval(relogio);var dur=(Date.now()-inicio)/1000,mt=(rec&&rec.mimeType)||"audio/webm";
   if(fluxo)fluxo.getTracks().forEach(function(t){t.stop()});rec=null;fluxo=null;modoGravando(false);
@@ -123,7 +218,7 @@ function falarAudio(b64,mt,dur){
       if(!r||!r.ok){bal.remove();aviso(ERRO[(r&&r.erro)||"servico"]||ERRO.servico);return}
       var t=(r.rotulo||rot)+"\n"+r.transcricao;hist.push({papel:"pessoa",texto:t});
       bal.querySelector(".zap__txt").innerHTML=corpoAudio((r.rotulo||rot).split(" · ")[1],r.transcricao);
-      hist.push({papel:"mentor",texto:r.resposta});balao("mentor",r.resposta,hhmm(r.hora));
+      hist.push({papel:"mentor",texto:r.resposta});responderEmVoz(balao("mentor",r.resposta,hhmm(r.hora)));
     })
     .catch(function(){digitando(false);travar(false);bal.remove();aviso(ERRO.rede)});
 }
@@ -131,13 +226,14 @@ if(mic){
   alternar();campo.addEventListener("input",alternar);
   mic.addEventListener("contextmenu",function(ev){ev.preventDefault()});
   mic.addEventListener("pointerdown",function(ev){
-    ev.preventDefault();if(ocupado||rec)return;segurando=true;t0=Date.now();
+    ev.preventDefault();if(ocupado||rec||reconhece)return;segurando=true;t0=Date.now();
+    pararVoz();liberarVoz();                // o microfone não ouve o próprio mentor
     try{mic.setPointerCapture(ev.pointerId)}catch(e){}
     comecar().then(function(ok){if(ok&&!segurando)travadoUI(true)});
   });
   function soltar(){
     if(!segurando)return;segurando=false;
-    if(!rec)return;                       // a permissão ainda estava sendo pedida: a gravação segue até tocar em Enviar
+    if(!rec&&!reconhece)return;           // a permissão ainda estava sendo pedida: a gravação segue até tocar em Enviar
     if(Date.now()-t0<600){travadoUI(true);return}
     parar(false);
   }
@@ -166,7 +262,7 @@ chamar({acao:"mentor_historico",tipo:TIPO||undefined,email:s.email,token:s.token
 if(limpar)limpar.addEventListener("click",function(){
   if(!hist.length||ocupado)return;
   if(!window.confirm("Limpar a conversa da tela? O mentor continua lembrando do que vocês conversaram."))return;
-  try{localStorage.setItem(CHAVE_LIMPO,marca(hist[hist.length-1]))}catch(e){}
+  pararVoz();try{localStorage.setItem(CHAVE_LIMPO,marca(hist[hist.length-1]))}catch(e){}
   lista.innerHTML="";aviso(AVISO_LIMPO);
 });
 form.addEventListener("submit",function(ev){ev.preventDefault();var t=campo.value.trim();if(!t||ocupado)return;campo.value="";ajustar();falar(t)});
