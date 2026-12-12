@@ -41,14 +41,23 @@ var ERRO={mentor_config:"O mentor ainda está sendo configurado. Tente de novo e
   audio_vazio:"Não foi possível entender o áudio. Grave de novo, mais perto do microfone.",
   audio_tamanho:"O áudio ficou longo demais. Grave mensagens de até dois minutos."};
 // ---------- Voz do navegador: lê a resposta do mentor em voz alta, com a voz do próprio aparelho, sem serviço pago ----------
-var VEL=1.18,TTS=("speechSynthesis" in window&&window.SpeechSynthesisUtterance)?window.speechSynthesis:null,vozPt=null,falando=null,filaFala=0,vozLiberada=false;
+// Voz e velocidade: cada pessoa pode trocar no painel do alto-falante; a escolha fica guardada neste navegador.
+function lerPref(k,pad){try{var v=localStorage.getItem(k);return v===null?pad:v}catch(e){return pad}}
+function gravarPref(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+var VELS=[["Normal",1],["Rápida",1.18],["Mais rápida",1.35]];
+var VEL=Number(lerPref("cm4ai:mentor_vel","1.18"))||1.18,NOME_VOZ=lerPref("cm4ai:mentor_voz_nome",""),vozesPt=[];
+var TTS=("speechSynthesis" in window&&window.SpeechSynthesisUtterance)?window.speechSynthesis:null,vozPt=null,falando=null,filaFala=0,vozLiberada=false;
+function notaVoz(v){
+  var l=String(v.lang||"").replace("_","-").toLowerCase();
+  return (l==="pt-br"?10:0)+(/natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+
+         (/luciana|felipe|francisca|antonio|thalita|fernanda|daniel/i.test(v.name)?2:0)+(v.localService?1:0)-(/compact|eloquence|grandma|grandpa|rocko|shelley|sandy|flo|reed/i.test(v.name)?8:0);
+}
 function escolherVoz(){
-  if(!TTS)return;var vs=[],melhor=null,nota=-1;try{vs=TTS.getVoices()||[]}catch(e){}
-  vs.forEach(function(v){var l=String(v.lang||"").replace("_","-").toLowerCase();if(l.indexOf("pt")!==0)return;
-    var n=(l==="pt-br"?10:0)+(/natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)?6:0)+(/google/i.test(v.name)?4:0)+
-          (/luciana|felipe|francisca|antonio|thalita|fernanda|daniel/i.test(v.name)?2:0)+(v.localService?1:0)-(/compact|eloquence|grandma|grandpa|rocko|shelley|sandy|flo|reed/i.test(v.name)?8:0);
-    if(n>nota){nota=n;melhor=v}});
-  vozPt=melhor;
+  if(!TTS)return;var vs=[];try{vs=TTS.getVoices()||[]}catch(e){}
+  vozesPt=vs.filter(function(v){return String(v.lang||"").toLowerCase().indexOf("pt")===0}).sort(function(a,b){return notaVoz(b)-notaVoz(a)});
+  var salva=null;vozesPt.forEach(function(v){if(!salva&&v.name===NOME_VOZ)salva=v});
+  vozPt=salva||vozesPt[0]||null;
+  if(typeof montarVozes==="function")montarVozes();
 }
 if(TTS){escolherVoz();try{TTS.addEventListener("voiceschanged",escolherVoz)}catch(e){TTS.onvoiceschanged=escolherVoz}}
 function paraFala(t){
@@ -122,23 +131,50 @@ function mostrarModo(){
   if(!modoBt)return;
   modoBt.setAttribute("aria-pressed",modoVoz?"true":"false");
   modoBt.querySelector("[data-modo-on]").hidden=!modoVoz;modoBt.querySelector("[data-modo-off]").hidden=modoVoz;
-  var t=modoVoz?"Respostas em voz. Toque para receber só em texto":"Respostas em texto. Toque para ouvir em voz";
+  var t=(modoVoz?"Respostas em voz":"Respostas em texto")+". Toque para ajustar o modo, a voz e a velocidade";
   modoBt.title=t;modoBt.setAttribute("aria-label",t);
 }
+// Painel do alto-falante: áudio ou texto, a voz, a velocidade e um teste.
+var painel=null;
+function nomeVoz(v){return String(v.name).replace(/^(Microsoft|Google)\s+/,"").replace(/\s*Online\s*\(Natural\)/i," (natural)").replace(/\s*-\s*Portuguese.*$/i,"").replace(/português do Brasil/i,"Google, português")+(String(v.lang).toLowerCase()==="pt-pt"?" · Portugal":"")}
+function montarVozes(){
+  if(!painel)return;var sel=painel.querySelector("[data-p-voz]");
+  sel.innerHTML=vozesPt.length?vozesPt.map(function(v,i){return '<option value="'+esc(v.name)+'"'+(vozPt&&v.name===vozPt.name?" selected":"")+'>'+esc(nomeVoz(v))+(i===0?" · recomendada":"")+'</option>'}).join(""):'<option>Voz do aparelho</option>';
+}
+function marcarPainel(){
+  if(!painel)return;
+  $("[data-p-modo]",painel).forEach(function(b){b.setAttribute("aria-pressed",(b.getAttribute("data-p-modo")==="voz")===modoVoz?"true":"false")});
+  $("[data-p-vel]",painel).forEach(function(b){b.setAttribute("aria-pressed",Number(b.getAttribute("data-p-vel"))===VEL?"true":"false")});
+}
+function abrirPainel(){
+  if(painel){fecharPainel();return}
+  painel=document.createElement("div");painel.className="zap__painel";painel.setAttribute("role","dialog");painel.setAttribute("aria-label","Preferências de voz");
+  painel.innerHTML='<div class="zap__painel-t"><b>Como você quer conversar</b><button type="button" data-p-fechar aria-label="Fechar">✕</button></div>'+
+    '<div class="zap__seg"><button type="button" data-p-modo="voz">Por áudio</button><button type="button" data-p-modo="texto">Por texto</button></div>'+
+    '<label class="zap__painel-k" for="mentor-voz">Voz</label><select id="mentor-voz" data-p-voz></select>'+
+    '<span class="zap__painel-k">Velocidade</span><div class="zap__seg">'+VELS.map(function(x){return '<button type="button" data-p-vel="'+x[1]+'">'+x[0]+'</button>'}).join("")+'</div>'+
+    '<button type="button" class="zap__testar" data-p-testar>Testar a voz</button>'+
+    '<small>As vozes são as do seu aparelho. No Edge, as vozes "natural" soam melhor.</small>';
+  raiz.appendChild(painel);montarVozes();marcarPainel();
+  painel.querySelector("[data-p-fechar]").addEventListener("click",fecharPainel);
+  $("[data-p-modo]",painel).forEach(function(b){b.addEventListener("click",function(){escolherModo(b.getAttribute("data-p-modo")==="voz",true);marcarPainel()})});
+  $("[data-p-vel]",painel).forEach(function(b){b.addEventListener("click",function(){VEL=Number(b.getAttribute("data-p-vel"));gravarPref("cm4ai:mentor_vel",String(VEL));marcarPainel();testarVoz()})});
+  painel.querySelector("[data-p-voz]").addEventListener("change",function(ev){
+    var n=ev.target.value;vozesPt.forEach(function(v){if(v.name===n)vozPt=v});NOME_VOZ=n;gravarPref("cm4ai:mentor_voz_nome",n);testarVoz()});
+  painel.querySelector("[data-p-testar]").addEventListener("click",testarVoz);
+}
+function fecharPainel(){if(painel){painel.remove();painel=null}}
+function testarVoz(){liberarVoz();lerEmVoz("Olá! É assim que eu vou conversar com você. Se preferir, troque a voz ou a velocidade.")}
 if(modoBt&&TTS){
   modoBt.hidden=false;mostrarModo();
-  modoBt.addEventListener("click",function(){
-    var antes=lista.querySelector(".zap__escolha");if(antes)antes.remove();
-    modoVoz=!modoVoz;try{localStorage.setItem(CHAVE_MODO,modoVoz?"1":"0")}catch(e){}
-    mostrarModo();
-    if(modoVoz){liberarVoz();aviso("As respostas agora vêm em voz e por escrito.")}
-    else{pararVoz();aviso("As respostas agora vêm só por escrito. Para ouvir uma delas, toque em Ouvir.")}
-  });
+  modoBt.addEventListener("click",abrirPainel);
 }
-function escolherModo(voz){
+function escolherModo(voz,doPainel){
   modoVoz=!!voz;try{localStorage.setItem(CHAVE_MODO,modoVoz?"1":"0")}catch(e){}
   mostrarModo();var c=lista.querySelector(".zap__escolha");if(c)c.remove();
-  if(modoVoz){liberarVoz();var ms=lista.querySelectorAll(".zap__msg--mentor:not(.zap__digitando)"),ult=ms[ms.length-1];
+  if(!modoVoz)pararVoz();
+  if(modoVoz&&doPainel)liberarVoz();
+  if(modoVoz&&!doPainel){liberarVoz();var ms=lista.querySelectorAll(".zap__msg--mentor:not(.zap__digitando)"),ult=ms[ms.length-1];
     var b=ult&&ult.querySelector("[data-ouvir]");if(b)b.click()}
 }
 // Na primeira vez, a conversa pergunta como a pessoa quer conversar. Depois, vale o botão do alto-falante.
@@ -148,14 +184,14 @@ function perguntarModo(){
   var d=document.createElement("div");d.className="zap__escolha";
   d.innerHTML='<p>Como você prefere conversar com o mentor?</p><div><button type="button" data-escolha="voz">'+MIC.replace('width="20" height="20"','width="18" height="18"')+
     '<span>Por áudio</span></button><button type="button" data-escolha="texto"><span>Por texto</span></button></div>'+
-    '<small>Por áudio, você fala no microfone e ouve as respostas. Dá para trocar depois no alto-falante, no topo.</small>';
+    '<small>Por áudio, você fala no microfone e ouve as respostas. No alto-falante, no topo, você troca o modo, a voz e a velocidade.</small>';
   d.querySelector('[data-escolha="voz"]').addEventListener("click",function(){escolherModo(true)});
   d.querySelector('[data-escolha="texto"]').addEventListener("click",function(){escolherModo(false)});
   lista.appendChild(d);rolar();
 }
 function responderEmVoz(bal,porVoz){
   if(!modoVoz){
-    if(porVoz&&TTS&&modoBt&&!dicaModo){dicaModo=true;aviso("Para ouvir as respostas em voz, toque no alto-falante, no topo da conversa.")}
+    if(porVoz&&TTS&&modoBt&&!dicaModo){dicaModo=true;aviso("Para ouvir as respostas em voz, toque no alto-falante, no topo da conversa, e escolha Por áudio.")}
     return;
   }
   var b=bal&&bal.querySelector("[data-ouvir]");if(b)b.click();
