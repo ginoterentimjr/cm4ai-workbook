@@ -113,8 +113,33 @@ function digitando(on){
   status.textContent=on?"digitando…":STATUS;
 }
 function travar(on){ocupado=on;botao.disabled=on;if(mic)mic.disabled=on;$("button",chips).forEach(function(b){b.disabled=on})}
-// Quem falou por voz recebe a resposta lida em voz alta; as outras respostas têm o botão Ouvir.
-function responderEmVoz(bal){var b=bal&&bal.querySelector("[data-ouvir]");if(b)b.click()}
+// Botão do cabeçalho: a pessoa escolhe receber as respostas em voz ou só em texto. A escolha fica guardada neste navegador.
+// Em qualquer modo, toda resposta tem o botão Ouvir.
+var CHAVE_MODO="cm4ai:mentor_voz",modoBt=raiz.querySelector("[data-mentor-modo]"),modoVoz=false,dicaModo=false;
+try{modoVoz=localStorage.getItem(CHAVE_MODO)==="1"}catch(e){}
+function mostrarModo(){
+  if(!modoBt)return;
+  modoBt.setAttribute("aria-pressed",modoVoz?"true":"false");
+  modoBt.querySelector("[data-modo-on]").hidden=!modoVoz;modoBt.querySelector("[data-modo-off]").hidden=modoVoz;
+  var t=modoVoz?"Respostas em voz. Toque para receber só em texto":"Respostas em texto. Toque para ouvir em voz";
+  modoBt.title=t;modoBt.setAttribute("aria-label",t);
+}
+if(modoBt&&TTS){
+  modoBt.hidden=false;mostrarModo();
+  modoBt.addEventListener("click",function(){
+    modoVoz=!modoVoz;try{localStorage.setItem(CHAVE_MODO,modoVoz?"1":"0")}catch(e){}
+    mostrarModo();
+    if(modoVoz){liberarVoz();aviso("As respostas agora vêm em voz e por escrito.")}
+    else{pararVoz();aviso("As respostas agora vêm só por escrito. Para ouvir uma delas, toque em Ouvir.")}
+  });
+}
+function responderEmVoz(bal,porVoz){
+  if(!modoVoz){
+    if(porVoz&&TTS&&modoBt&&!dicaModo){dicaModo=true;aviso("Para ouvir as respostas em voz, toque no alto-falante, no topo da conversa.")}
+    return;
+  }
+  var b=bal&&bal.querySelector("[data-ouvir]");if(b)b.click();
+}
 function falar(texto,abrindo,porVoz){
   if(ocupado)return;
   pararVoz();
@@ -125,7 +150,7 @@ function falar(texto,abrindo,porVoz){
       digitando(false);travar(false);
       if(!r||!r.ok){aviso(ERRO[(r&&r.erro)||"servico"]||ERRO.servico);if(!abrindo)hist.pop();return}
       hist.push({papel:"mentor",texto:r.resposta});var bm=balao("mentor",r.resposta,hhmm(r.hora));
-      if(porVoz)responderEmVoz(bm);
+      responderEmVoz(bm,porVoz);
     })
     .catch(function(){digitando(false);travar(false);aviso(ERRO.rede);if(!abrindo)hist.pop()});
 }
@@ -218,7 +243,7 @@ function falarAudio(b64,mt,dur){
       if(!r||!r.ok){bal.remove();aviso(ERRO[(r&&r.erro)||"servico"]||ERRO.servico);return}
       var t=(r.rotulo||rot)+"\n"+r.transcricao;hist.push({papel:"pessoa",texto:t});
       bal.querySelector(".zap__txt").innerHTML=corpoAudio((r.rotulo||rot).split(" · ")[1],r.transcricao);
-      hist.push({papel:"mentor",texto:r.resposta});responderEmVoz(balao("mentor",r.resposta,hhmm(r.hora)));
+      hist.push({papel:"mentor",texto:r.resposta});responderEmVoz(balao("mentor",r.resposta,hhmm(r.hora)),true);
     })
     .catch(function(){digitando(false);travar(false);bal.remove();aviso(ERRO.rede)});
 }
