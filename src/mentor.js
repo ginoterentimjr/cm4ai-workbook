@@ -62,7 +62,8 @@ function escolherVoz(){
 if(TTS){escolherVoz();try{TTS.addEventListener("voiceschanged",escolherVoz)}catch(e){TTS.onvoiceschanged=escolherVoz}}
 function paraFala(t){
   return String(t||"").replace(/```[\s\S]*?```/g," ").replace(/\*\*/g,"").replace(/https?:\/\/\S+/g,"")
-    .replace(/^\s*([-•]|\d+[.)])\s+/gm,"").replace(/[*_#`>]/g,"").replace(/\s*\n+\s*/g,"\n").trim();
+    .replace(/^\s*([-•]|\d+[.)])\s+/gm,"").replace(/[*_#`>]/g,"").replace(/\s*\n+\s*/g,"\n").trim()
+    .split("\n").map(function(l){return /[.!?…:;,]$/.test(l)?l:l+"."}).join("\n");   // cada linha, inclusive item de lista, ganha a sua pausa
 }
 // Frases curtas: alguns navegadores cortam a leitura de um texto longo.
 function pedacos(t){
@@ -127,12 +128,12 @@ function travar(on){ocupado=on;botao.disabled=on;if(mic)mic.disabled=on;$("butto
 // Em qualquer modo, toda resposta tem o botão Ouvir.
 var CHAVE_MODO="cm4ai:mentor_modo",modoBt=raiz.querySelector("[data-mentor-modo]"),modoVoz=false,dicaModo=false;
 try{modoVoz=localStorage.getItem(CHAVE_MODO)==="1"}catch(e){}
+var ouvirBt=raiz.querySelector("[data-mentor-ouvir]");
 function mostrarModo(){
-  if(!modoBt)return;
-  modoBt.setAttribute("aria-pressed",modoVoz?"true":"false");
-  modoBt.querySelector("[data-modo-on]").hidden=!modoVoz;modoBt.querySelector("[data-modo-off]").hidden=modoVoz;
-  var t=(modoVoz?"Respostas em voz":"Respostas em texto")+". Toque para ajustar o modo, a voz e a velocidade";
-  modoBt.title=t;modoBt.setAttribute("aria-label",t);
+  if(!ouvirBt)return;
+  ouvirBt.setAttribute("aria-pressed",modoVoz?"true":"false");
+  ouvirBt.querySelector("[data-o-on]").hidden=!modoVoz;ouvirBt.querySelector("[data-o-off]").hidden=modoVoz;
+  var t="Ouvir as respostas em voz: "+(modoVoz?"ligado":"desligado");ouvirBt.title=t;ouvirBt.setAttribute("aria-label",t);
 }
 // Painel do alto-falante: áudio ou texto, a voz, a velocidade e um teste.
 var painel=null;
@@ -143,21 +144,18 @@ function montarVozes(){
 }
 function marcarPainel(){
   if(!painel)return;
-  $("[data-p-modo]",painel).forEach(function(b){b.setAttribute("aria-pressed",(b.getAttribute("data-p-modo")==="voz")===modoVoz?"true":"false")});
   $("[data-p-vel]",painel).forEach(function(b){b.setAttribute("aria-pressed",Number(b.getAttribute("data-p-vel"))===VEL?"true":"false")});
 }
 function abrirPainel(){
   if(painel){fecharPainel();return}
   painel=document.createElement("div");painel.className="zap__painel";painel.setAttribute("role","dialog");painel.setAttribute("aria-label","Preferências de voz");
-  painel.innerHTML='<div class="zap__painel-t"><b>Como você quer conversar</b><button type="button" data-p-fechar aria-label="Fechar">✕</button></div>'+
-    '<div class="zap__seg"><button type="button" data-p-modo="voz">Por áudio</button><button type="button" data-p-modo="texto">Por texto</button></div>'+
+  painel.innerHTML='<div class="zap__painel-t"><b>Voz das respostas</b><button type="button" data-p-fechar aria-label="Fechar">✕</button></div>'+
     '<label class="zap__painel-k" for="mentor-voz">Voz</label><select id="mentor-voz" data-p-voz></select>'+
     '<span class="zap__painel-k">Velocidade</span><div class="zap__seg">'+VELS.map(function(x){return '<button type="button" data-p-vel="'+x[1]+'">'+x[0]+'</button>'}).join("")+'</div>'+
     '<button type="button" class="zap__testar" data-p-testar>Testar a voz</button>'+
-    '<small>As vozes são as do seu aparelho. No Edge, as vozes "natural" soam melhor.</small>';
+    '<small>Para ligar ou desligar as respostas em voz, use o alto-falante ao lado do microfone. As vozes são as do seu aparelho; no Edge, as vozes "natural" soam melhor.</small>';
   raiz.appendChild(painel);montarVozes();marcarPainel();
   painel.querySelector("[data-p-fechar]").addEventListener("click",fecharPainel);
-  $("[data-p-modo]",painel).forEach(function(b){b.addEventListener("click",function(){escolherModo(b.getAttribute("data-p-modo")==="voz",true);marcarPainel()})});
   $("[data-p-vel]",painel).forEach(function(b){b.addEventListener("click",function(){VEL=Number(b.getAttribute("data-p-vel"));gravarPref("cm4ai:mentor_vel",String(VEL));marcarPainel();testarVoz()})});
   painel.querySelector("[data-p-voz]").addEventListener("change",function(ev){
     var n=ev.target.value;vozesPt.forEach(function(v){if(v.name===n)vozPt=v});NOME_VOZ=n;gravarPref("cm4ai:mentor_voz_nome",n);testarVoz()});
@@ -165,33 +163,17 @@ function abrirPainel(){
 }
 function fecharPainel(){if(painel){painel.remove();painel=null}}
 function testarVoz(){liberarVoz();lerEmVoz("Olá! É assim que eu vou conversar com você. Se preferir, troque a voz ou a velocidade.")}
-if(modoBt&&TTS){
-  modoBt.hidden=false;mostrarModo();
-  modoBt.addEventListener("click",abrirPainel);
+if(TTS){
+  if(modoBt){modoBt.hidden=false;modoBt.addEventListener("click",abrirPainel)}
+  if(ouvirBt){ouvirBt.hidden=false;mostrarModo();ouvirBt.addEventListener("click",function(){escolherModo(!modoVoz)})}
 }
-function escolherModo(voz,doPainel){
+function escolherModo(voz){
   modoVoz=!!voz;try{localStorage.setItem(CHAVE_MODO,modoVoz?"1":"0")}catch(e){}
-  mostrarModo();var c=lista.querySelector(".zap__escolha");if(c)c.remove();
-  if(!modoVoz)pararVoz();
-  if(modoVoz&&doPainel)liberarVoz();
-  if(modoVoz&&!doPainel){liberarVoz();var ms=lista.querySelectorAll(".zap__msg--mentor:not(.zap__digitando)"),ult=ms[ms.length-1];
-    var b=ult&&ult.querySelector("[data-ouvir]");if(b)b.click()}
-}
-// Na primeira vez, a conversa pergunta como a pessoa quer conversar. Depois, vale o botão do alto-falante.
-function perguntarModo(){
-  if(!TTS||!modoBt)return;var salvo=null;try{salvo=localStorage.getItem(CHAVE_MODO)}catch(e){}
-  if(salvo!==null||lista.querySelector(".zap__escolha"))return;
-  var d=document.createElement("div");d.className="zap__escolha";
-  d.innerHTML='<p>Como você prefere conversar com o mentor?</p><div><button type="button" data-escolha="voz">'+MIC.replace('width="20" height="20"','width="18" height="18"')+
-    '<span>Por áudio</span></button><button type="button" data-escolha="texto"><span>Por texto</span></button></div>'+
-    '<small>Por áudio, você fala no microfone e ouve as respostas. No alto-falante, no topo, você troca o modo, a voz e a velocidade.</small>';
-  d.querySelector('[data-escolha="voz"]').addEventListener("click",function(){escolherModo(true)});
-  d.querySelector('[data-escolha="texto"]').addEventListener("click",function(){escolherModo(false)});
-  lista.appendChild(d);rolar();
+  mostrarModo();if(modoVoz)liberarVoz();else pararVoz();
 }
 function responderEmVoz(bal,porVoz){
   if(!modoVoz){
-    if(porVoz&&TTS&&modoBt&&!dicaModo){dicaModo=true;aviso("Para ouvir as respostas em voz, toque no alto-falante, no topo da conversa, e escolha Por áudio.")}
+    if(porVoz&&TTS&&ouvirBt&&!dicaModo){dicaModo=true;aviso("Para ouvir as respostas em voz, toque no alto-falante ao lado do microfone.")}
     return;
   }
   var b=bal&&bal.querySelector("[data-ouvir]");if(b)b.click();
@@ -229,7 +211,7 @@ function tipoAudio(){var t=["audio/webm;codecs=opus","audio/mp4","audio/webm","a
   for(var i=0;i<t.length;i++){try{if(MediaRecorder.isTypeSupported(t[i]))return t[i]}catch(e){}}return ""}
 function travadoUI(trav){gDica.textContent=trav?"Toque em enviar ao terminar":"Solte para enviar";gEnviar.hidden=!trav;mic.hidden=trav}
 function modoGravando(on,travado){
-  form.classList.toggle("zap__barra--gravando",on);grava.hidden=!on;campo.hidden=on;botao.hidden=true;
+  form.classList.toggle("zap__barra--gravando",on);grava.hidden=!on;campo.hidden=on;botao.hidden=true;if(ouvirBt&&TTS)ouvirBt.hidden=on;
   if(on){gTempo.textContent="0:00";travadoUI(travado)}else{mic.hidden=false;alternar()}
 }
 function comecarSR(){
@@ -337,9 +319,8 @@ chamar({acao:"mentor_historico",tipo:TIPO||undefined,email:s.email,token:s.token
     if(mk){for(var i=r.mensagens.length-1;i>=0;i--){if(marca(r.mensagens[i])===mk){desde=i;break}}}
     if(desde>=0)aviso(AVISO_LIMPO);
     r.mensagens.forEach(function(m,i){hist.push({papel:m.papel,texto:m.texto});if(i>desde)balao(m.papel,m.texto,hhmm(m.hora));else if(m.papel==="mentor")avisarRede(separar(m.texto).rede)});
-    perguntarModo();
   }else if(r&&r.erro==="sessao"){aviso(ERRO.sessao);form.hidden=true;chips.hidden=true}
-  else{perguntarModo();falar("",true)}
+  else falar("",true);
 }).catch(function(){lista.innerHTML="";aviso(ERRO.rede)});
 if(limpar)limpar.addEventListener("click",function(){
   if(!hist.length||ocupado)return;
